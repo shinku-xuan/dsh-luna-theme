@@ -1,10 +1,15 @@
-/** Validated background preferences and package-owned media routes. */
+/** Validated theme preferences and package-owned background media routes. */
 import z from '@deepseek-ai/schemastery'
 import { readFileSync } from 'node:fs'
 import catalog from '../../resources/backgrounds.json' with { type: 'json' }
+import styles from '../../resources/styles.json' with { type: 'json' }
 
-/** Background fields exposed through the owning plugin's DSH ConfigForm. */
+/** Background and interface-style fields exposed through the owning plugin's DSH ConfigForm. */
 export const Config = z.object({
+  uiStyle: z.union(styles.styles.map(item => item.id)).default(styles.defaults.uiStyle).volatile(),
+  ...Object.fromEntries(Object.entries(styles.controls).map(([key, spec]) => [
+    key, z.number().min(spec.min).max(spec.max).step(spec.step).default(styles.defaults[key]).volatile(),
+  ])),
   backgroundId: z.union([...catalog.backgrounds.map(item => item.id), ...Object.keys(catalog.aliases)]).default(catalog.defaultId).volatile(),
   backgroundMode: z.union(['rotate', 'fixed']).default(catalog.defaults.backgroundMode).volatile(),
   rotationSeconds: z.number().min(catalog.rotation.minimumSeconds).max(Number.MAX_SAFE_INTEGER).step(1).default(catalog.defaults.rotationSeconds).volatile(),

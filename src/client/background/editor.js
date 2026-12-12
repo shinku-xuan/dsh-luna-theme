@@ -1,14 +1,15 @@
-/** Background drafts and explicit, atomic ConfigForm saves. */
+/** Theme drafts and explicit, atomic ConfigForm saves. */
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 
 /**
  * Keep editable values separate from accepted Host preferences.
  * @param catalog Background defaults, aliases and interval limits.
  * @param onApplied Receives accepted preferences only, plus Host readiness.
+ * @param extraDefaults Defaults of the other theme modules saved with the background.
  * @returns Observable editor state, actions, ConfigForm binding and disposal.
  */
-export function createBackgroundEditor(catalog, onApplied) {
-  const defaults = { backgroundId: catalog.defaultId, ...catalog.defaults }
+export function createBackgroundEditor(catalog, onApplied, extraDefaults = {}) {
+  const defaults = { backgroundId: catalog.defaultId, ...catalog.defaults, ...extraDefaults }
   let accepted = defaults
   let form = null
   let unsubscribe = null
@@ -28,7 +29,8 @@ export function createBackgroundEditor(catalog, onApplied) {
     if (!active || form === null) return
     const state = form.getSnapshot()
     if (state.value !== undefined) {
-      accepted = { ...state.value, backgroundId: catalog.aliases[state.value.backgroundId] ?? state.value.backgroundId }
+      // A Host predating a module omits its fields; its defaults stand in until saved.
+      accepted = { ...defaults, ...state.value, backgroundId: catalog.aliases[state.value.backgroundId] ?? state.value.backgroundId }
       for (const [key, value] of edits) if (Object.is(accepted[key], value)) edits.delete(key)
       if (!intervalEdited) intervalText = String(accepted.rotationSeconds)
     }
@@ -84,7 +86,7 @@ export function createBackgroundEditor(catalog, onApplied) {
       read()
       return true
     } catch (error) {
-      console.error('[dsh-luna-theme] Background save outcome could not be confirmed:', error)
+      console.error('[dsh-luna-theme] Theme save outcome could not be confirmed:', error)
       publish({ saveError: 'saveUnconfirmed' })
       return false
     } finally { publish({ saving: false }) }

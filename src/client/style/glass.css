@@ -1,0 +1,397 @@
+/* Frosted and liquid glass. Classic carries no data-luna-style rules, so it stays exactly as before.
+   Material variables live on body per scheme; surfaces below only combine them. Everything that
+   reads a per-element value (the fitted refraction filter) is written on the element itself,
+   because a custom property declared on body resolves its var() references at body. */
+
+body[data-luna-style='frosted'] {
+  --luna-glass-fill: rgba(255, 229, 237, 0.34);
+  --luna-glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.06) 36%, rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, 0.1));
+  --luna-glass-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' opacity='.07' filter='url(%23n)'/%3E%3C/svg%3E");
+  --luna-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 0 0.5px rgba(74, 58, 122, 0.16);
+  --luna-glass-edge-side: inset -1px 0 0 rgba(255, 255, 255, 0.55), inset -1px 0 14px -10px rgba(255, 255, 255, 0.6);
+  --luna-glass-edge-small: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  --luna-glass-shadow: 0 14px 34px -14px rgba(46, 30, 90, 0.3);
+  --luna-glass-filter: blur(var(--luna-frost-blur, 22px)) saturate(175%) brightness(1.04);
+  --luna-glass-filter-small: blur(10px) saturate(160%);
+  --luna-glass-field: rgba(255, 234, 241, 0.5);
+  --luna-glass-filter-field: blur(10px) saturate(160%);
+  --luna-glass-filter-control: blur(10px) saturate(160%);
+  --luna-glass-control-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.08) 55%, rgba(255, 255, 255, 0));
+  --luna-glass-bead: radial-gradient(circle at 34% 28%, #ffffff 0 20%, rgba(255, 255, 255, 0.95) 42%, rgba(246, 232, 242, 0.92));
+  --luna-glass-bead-shadow: 0 1px 3px rgba(46, 30, 90, 0.32), inset 0 -1px 1.5px rgba(74, 58, 122, 0.26), inset 0 1px 1px #ffffff;
+  --luna-sub-plate: rgba(255, 236, 242, 0.42);
+  --luna-sub-plate-hover: rgba(255, 242, 246, 0.64);
+  --luna-sub-plate-strong: rgba(255, 238, 244, 0.56);
+  --shiki-background: transparent;
+}
+body[data-ds-dark-theme][data-luna-style='frosted'] {
+  --luna-glass-fill: rgba(42, 26, 86, 0.38);
+  --luna-glass-sheen: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03) 36%, rgba(255, 255, 255, 0) 62%, rgba(200, 169, 106, 0.06));
+  --luna-glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 0 0 1px rgba(214, 200, 255, 0.14);
+  --luna-glass-edge-side: inset -1px 0 0 rgba(214, 200, 255, 0.2), inset -1px 0 16px -10px rgba(214, 200, 255, 0.22);
+  --luna-glass-edge-small: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 0 0 1px rgba(214, 200, 255, 0.1);
+  --luna-glass-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.6);
+  --luna-glass-filter: blur(var(--luna-frost-blur, 22px)) saturate(160%) brightness(0.9);
+  --luna-glass-filter-small: blur(10px) saturate(150%) brightness(0.92);
+  --luna-glass-field: rgba(40, 24, 82, 0.5);
+  --luna-glass-filter-field: blur(10px) saturate(150%) brightness(0.92);
+  --luna-glass-filter-control: blur(10px) saturate(150%) brightness(0.92);
+  --luna-glass-control-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03) 55%, rgba(255, 255, 255, 0));
+  --luna-glass-bead: radial-gradient(circle at 34% 28%, #ffffff 0 18%, rgba(244, 238, 255, 0.94) 42%, rgba(214, 200, 246, 0.9));
+  --luna-glass-bead-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), inset 0 -1px 1.5px rgba(60, 40, 120, 0.35), inset 0 1px 1px #ffffff;
+  --luna-sub-plate: rgba(74, 58, 122, 0.34);
+  --luna-sub-plate-hover: rgba(96, 78, 158, 0.5);
+  --luna-sub-plate-strong: rgba(46, 28, 92, 0.56);
+}
+
+/* Liquid glass stays clear in the middle: legibility comes from the scene mask behind the app
+   and, on floating layers that sit over text, a light softening of what shows through. Its
+   colour gathers toward the edges, where real glass is thickest, as a faint sakura (light) or
+   violet (dark) wash and inner glow. Thickness is drawn by a bright upper-left rim, a dimmer
+   lower-right rim and an inner bevel shadow. */
+body[data-luna-style='liquid'] {
+  --luna-glass-fill: rgba(255, 255, 255, 0);
+  --luna-glass-tint: radial-gradient(farthest-corner at 50% 50%, rgba(255, 183, 197, 0.03), rgba(255, 183, 197, 0.07) 55%, rgba(255, 170, 190, 0.16));
+  --luna-glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 24%, rgba(255, 255, 255, 0) 76%, rgba(255, 255, 255, 0.08));
+  --luna-glass-edge:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85), inset 1.5px 0 0 rgba(255, 255, 255, 0.4),
+    inset -1px 0 0 rgba(255, 255, 255, 0.3), inset 0 -1.5px 0 rgba(255, 255, 255, 0.36),
+    inset 3px 5px 10px -5px rgba(255, 255, 255, 0.6), inset -5px -7px 14px -7px rgba(52, 28, 96, 0.34),
+    inset 0 0 26px rgba(255, 196, 212, 0.16), 0 0 0 0.5px rgba(74, 58, 122, 0.3);
+  --luna-glass-edge-side:
+    inset -1.5px 0 0 rgba(255, 255, 255, 0.8), inset -6px 0 10px -6px rgba(255, 255, 255, 0.5),
+    inset -18px 0 24px -18px rgba(52, 28, 96, 0.3), inset -28px 0 36px -26px rgba(255, 183, 197, 0.32),
+    1px 0 0 rgba(74, 58, 122, 0.18);
+  --luna-glass-edge-small:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(255, 255, 255, 0.3),
+    inset 2px 3px 6px -3px rgba(255, 255, 255, 0.5), inset -2px -3px 6px -3px rgba(52, 28, 96, 0.3);
+  --luna-glass-shadow: 0 16px 36px -16px rgba(46, 30, 90, 0.34);
+  --luna-liquid-tail: saturate(155%) brightness(1.05);
+  --luna-liquid-overlay-tail: blur(3px) saturate(150%) brightness(1.12) contrast(0.9);
+  --luna-liquid-code-tail: blur(5px) saturate(140%) brightness(1.14) contrast(0.88);
+  --luna-liquid-overlay-filter: var(--luna-liquid-overlay-tail);
+  --luna-glass-filter: var(--luna-liquid-tail);
+  --luna-glass-filter-small: saturate(150%);
+  --luna-glass-field: rgba(255, 214, 226, 0.14);
+  --luna-glass-filter-field: blur(2px) saturate(150%);
+  --luna-glass-filter-control: blur(3px) saturate(160%) brightness(1.04);
+  --luna-glass-control-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.12));
+  --luna-glass-bead: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.98) 0 18%, rgba(255, 255, 255, 0.66) 46%, rgba(255, 236, 242, 0.46));
+  --luna-glass-bead-shadow: 0 1px 4px rgba(46, 30, 90, 0.34), inset 0 0 0 0.5px rgba(255, 255, 255, 0.9), inset -1px -2px 3px rgba(74, 58, 122, 0.3), inset 1px 1.5px 2px #ffffff;
+  --luna-sub-plate: rgba(255, 214, 226, 0.16);
+  --luna-sub-plate-hover: rgba(255, 206, 220, 0.3);
+  --luna-sub-plate-strong: rgba(255, 255, 255, 0.04);
+  --shiki-background: transparent;
+}
+body[data-ds-dark-theme][data-luna-style='liquid'] {
+  --luna-glass-fill: rgba(255, 255, 255, 0);
+  --luna-glass-tint: radial-gradient(farthest-corner at 50% 50%, rgba(124, 92, 214, 0.04), rgba(124, 92, 214, 0.08) 55%, rgba(140, 104, 232, 0.18));
+  --luna-glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 24%, rgba(255, 255, 255, 0) 76%, rgba(214, 200, 255, 0.06));
+  --luna-glass-edge:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.5), inset 1.5px 0 0 rgba(255, 255, 255, 0.22),
+    inset -1px 0 0 rgba(255, 255, 255, 0.14), inset 0 -1.5px 0 rgba(255, 255, 255, 0.18),
+    inset 3px 5px 10px -5px rgba(255, 255, 255, 0.28), inset -5px -7px 14px -7px rgba(0, 0, 0, 0.5),
+    inset 0 0 26px rgba(160, 128, 255, 0.14), 0 0 0 0.5px rgba(214, 200, 255, 0.2);
+  --luna-glass-edge-side:
+    inset -1.5px 0 0 rgba(255, 255, 255, 0.4), inset -6px 0 10px -6px rgba(255, 255, 255, 0.22),
+    inset -18px 0 24px -18px rgba(0, 0, 0, 0.45), inset -28px 0 36px -26px rgba(140, 104, 232, 0.3),
+    1px 0 0 rgba(0, 0, 0, 0.25);
+  --luna-glass-edge-small:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+    inset 2px 3px 6px -3px rgba(255, 255, 255, 0.24), inset -2px -3px 6px -3px rgba(0, 0, 0, 0.45);
+  --luna-glass-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.62);
+  --luna-liquid-tail: saturate(150%) brightness(0.96);
+  --luna-liquid-overlay-tail: blur(3px) saturate(140%) brightness(0.62) contrast(0.92);
+  --luna-liquid-code-tail: blur(4px) saturate(130%) brightness(0.58) contrast(0.9);
+  --luna-glass-field: rgba(30, 16, 62, 0.26);
+  --luna-glass-filter-control: blur(3px) saturate(150%) brightness(0.95);
+  --luna-glass-control-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0) 70%, rgba(214, 200, 255, 0.08));
+  --luna-glass-bead: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.96) 0 18%, rgba(236, 226, 255, 0.6) 46%, rgba(170, 140, 240, 0.4));
+  --luna-glass-bead-shadow: 0 1px 4px rgba(0, 0, 0, 0.55), inset 0 0 0 0.5px rgba(255, 255, 255, 0.6), inset -1px -2px 3px rgba(40, 20, 90, 0.45), inset 1px 1.5px 2px rgba(255, 255, 255, 0.9);
+  --luna-sub-plate: rgba(124, 92, 214, 0.14);
+  --luna-sub-plate-hover: rgba(140, 104, 232, 0.26);
+  --luna-sub-plate-strong: rgba(255, 255, 255, 0.02);
+}
+body[data-luna-style='liquid'][data-luna-refraction] {
+  --luna-liquid-overlay-filter: url(#luna-liquid-generic) var(--luna-liquid-overlay-tail);
+  --luna-glass-filter-control: url(#luna-liquid-generic) blur(3px) saturate(160%) brightness(1.04);
+}
+body[data-ds-dark-theme][data-luna-style='liquid'][data-luna-refraction] {
+  --luna-glass-filter-control: url(#luna-liquid-generic) blur(3px) saturate(150%) brightness(0.95);
+}
+
+/* Large chrome: the sidebar column and the composer card. Their own fill tokens are made
+   transparent by the style's token layer, so this glass is the only paint they get. It sits
+   on a ::before layer rather than the element: an element with a backdrop filter becomes the
+   backdrop root of everything inside it, so the menus that open within the composer would
+   blur only the clear card and show the conversation straight through. The layer also
+   carries the rim, because inset shadows on the element would be painted beneath it. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) :is([class*='_sidebarCol'], [data-composer-card]) {
+  position: relative;
+  isolation: isolate;
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) :is([class*='_sidebarCol'], [data-composer-card])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--luna-glass-grain, none), var(--luna-glass-sheen), var(--luna-glass-tint, none), var(--luna-glass-fill);
+  backdrop-filter: var(--luna-glass-filter);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [class*='_sidebarCol']::before {
+  box-shadow: var(--luna-glass-edge-side);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [data-composer-card]::before {
+  box-shadow: var(--luna-glass-edge), var(--luna-glass-shadow);
+}
+
+/* Code blocks and the user's own bubbles: smaller panes inside the conversation. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) :is([data-code-wrap], [data-message-bubble]) {
+  background-image: var(--luna-glass-grain, none), var(--luna-glass-sheen);
+  backdrop-filter: var(--luna-glass-filter-small);
+  box-shadow: var(--luna-glass-edge-small), var(--luna-glass-shadow);
+}
+body[data-luna-style='liquid'] [data-code-wrap] {
+  backdrop-filter: var(--luna-liquid-code-tail);
+}
+
+/* Settings keep the classic artwork and its scrim in every style; the glass grain, sheen and
+   rim are laid over it. The artwork is opaque, so nothing behind the panel could show
+   through and it takes no backdrop filter. The layer list repeats the classic one, which
+   lives in the main stylesheet, because background-image cannot append to it. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [data-shortcut-modal='settings'] {
+  background-image: var(--luna-glass-grain, none), var(--luna-glass-sheen),
+    linear-gradient(var(--luna-scrim), var(--luna-scrim)), var(--luna-settings-image);
+  background-size: auto, cover, cover, cover;
+  background-position: 0 0, center, center, center;
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+  box-shadow: var(--luna-glass-edge), var(--luna-glass-shadow);
+}
+
+/* Refraction, written per element so each surface can use the filter fitted to its size. */
+body[data-luna-style='liquid'][data-luna-refraction] :is([class*='_sidebarCol'], [data-composer-card])::before {
+  backdrop-filter: var(--luna-liquid-filter, url(#luna-liquid-generic)) var(--luna-liquid-tail);
+}
+body[data-luna-style='liquid'][data-luna-refraction] [data-message-bubble] {
+  backdrop-filter: url(#luna-liquid-generic) saturate(150%);
+}
+body[data-luna-style='liquid'][data-luna-refraction] [data-code-wrap] {
+  backdrop-filter: url(#luna-liquid-generic) var(--luna-liquid-code-tail);
+}
+
+/* Menus and popovers: fill and filter arrive through the menu tokens; the rim is drawn on
+   the material layer so it sits under the menu's own items. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [data-menu-material] > [class*='_material_'] {
+  background-image: var(--luna-glass-grain, none), var(--luna-glass-sheen);
+  box-shadow: var(--luna-glass-edge);
+}
+
+/* Buttons and switches.
+
+   Second-tier controls keep their Luna edge colour and plate colour, which the glass styles
+   retint above, and gain a top sheen, a backdrop blur and the small rim. The classic rules
+   paint them with the 'background' shorthand, hover included, so only the image layer is
+   added here and the hover colour still comes through. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) :is(
+    button[class*='_outline_'],
+    button[class*='_ghost_']:not([data-luna-icon-only]),
+    [data-shortcut-modal='settings'] button:is(
+      [class*='_selector'],
+      [class*='_secondaryButton'],
+      [class*='_addButton'],
+      [class*='_button']
+    ):not([class*='_primary_']):not([data-luna-icon-only]),
+    [data-composer-stat] [class$='_pill'],
+    [data-composer-stats] [class$='_pill'],
+    button:has(> svg[viewBox='0 0 14 14'] > circle),
+    [data-luna-memory],
+    .luna-style-card
+  ) {
+  background-image: var(--luna-glass-control-sheen);
+  backdrop-filter: var(--luna-glass-filter-control);
+  box-shadow: var(--luna-glass-edge-small);
+}
+/* The selected style card keeps its accent ring outside the rim. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) .luna-style-card:has(input:checked) {
+  box-shadow: var(--luna-glass-edge-small), 0 0 0 1px var(--dsw-alias-brand-primary);
+}
+
+/* Primary buttons and the send button keep their accent colour as tinted glass: a little of
+   the scene shows through, the sheen and rim sit on top and a soft glow of the same colour
+   lifts them. Each names its own accent pair, because the send button is painted from the
+   info pair rather than the primary one. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) button[class*='_primary_'] {
+  --luna-control-accent: var(--dsw-alias-button-primary-fill);
+  --luna-control-accent-hover: var(--dsw-alias-button-primary-hover);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [data-composer-card] button[class*='_primary']:not([class*='_primary_']) {
+  --luna-control-accent: var(--dsw-alias-button-info-fill);
+  --luna-control-accent-hover: var(--dsw-alias-button-info-hover);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) :is(
+    button[class*='_primary_'],
+    [data-composer-card] button[class*='_primary']
+  ) {
+  background-color: color-mix(in srgb, var(--luna-control-accent) 82%, transparent);
+  background-image: var(--luna-glass-control-sheen);
+  backdrop-filter: var(--luna-glass-filter-control);
+  box-shadow: var(--luna-glass-edge-small), 0 4px 14px -6px color-mix(in srgb, var(--luna-control-accent) 70%, transparent);
+}
+@media (hover: hover) {
+  body:is([data-luna-style='frosted'], [data-luna-style='liquid']) :is(
+      button[class*='_primary_'],
+      [data-composer-card] button[class*='_primary']
+    ):hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--luna-control-accent-hover) 88%, transparent);
+  }
+}
+
+/* Scroll-to-bottom: a round glass bead instead of the solid white disc. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) button[class*='_toBottom'] {
+  background-color: var(--luna-sub-plate);
+  background-image: var(--luna-glass-control-sheen);
+  backdrop-filter: var(--luna-glass-filter-control);
+  box-shadow: var(--luna-glass-edge-small), var(--luna-glass-shadow);
+}
+
+/* Switches: a recessed glass track, filled with tinted accent glass when on, and a glass bead
+   for the thumb. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) button[role='switch'][class*='_switch_'] {
+  background: var(--luna-glass-control-sheen), var(--luna-sub-plate);
+  backdrop-filter: var(--luna-glass-filter-control);
+  box-shadow: var(--luna-glass-edge-small), inset 0 1px 3px rgba(20, 10, 40, 0.22);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) button[role='switch'][class*='_switch_'][aria-checked='true'] {
+  background: var(--luna-glass-control-sheen), color-mix(in srgb, var(--dsw-alias-brand-primary) 78%, transparent);
+  box-shadow: var(--luna-glass-edge-small), inset 0 1px 3px rgba(20, 10, 40, 0.18),
+    0 0 10px -3px color-mix(in srgb, var(--dsw-alias-brand-primary) 70%, transparent);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) button[role='switch'][class*='_switch_'] [class*='_thumb_'] {
+  background: var(--luna-glass-bead);
+  box-shadow: var(--luna-glass-bead-shadow);
+}
+
+/* Segmented controls: glass track, glass pill for the selected segment. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [role='tablist'][class*='_control_'] {
+  background: var(--luna-glass-control-sheen), var(--luna-sub-plate);
+  backdrop-filter: var(--luna-glass-filter-control);
+  box-shadow: var(--luna-glass-edge-small);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [role='tablist'][class*='_control_'] > [class*='_indicator_'] {
+  background: var(--luna-glass-control-sheen), var(--luna-sub-plate-hover);
+  box-shadow: var(--luna-glass-edge-small), 0 2px 6px -2px rgba(20, 10, 40, 0.3);
+}
+
+/* Number-field steppers sit inside a glass field; they lose their opaque plate. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [data-shortcut-modal='settings'] button[class*='_arrow'] {
+  background-color: transparent;
+}
+/* Controls the platform fills from opaque layer tokens: the new-session and composer add
+   buttons, the theme cubes, and native fields and buttons in settings. Per-element rules
+   rather than token changes, because the same layer tokens back cards and dialogs that
+   need their solid plate. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) :is(
+    button[class*='_newSession']:not([class*='_collapsed'] *),
+    [data-composer-card] button[class*='_add'],
+    button[class*='_themeCube'][class*='_selected'],
+    [data-shortcut-modal='settings'] :is(input:not([type='range'], [type='checkbox'], [type='radio']), textarea, select, button:not([class]), button[class=''], div[class*='_stepper'])
+  ) {
+  background-color: var(--luna-glass-field);
+  backdrop-filter: var(--luna-glass-filter-field);
+  box-shadow: var(--luna-glass-edge-small);
+}
+@media (hover: hover) {
+  body:is([data-luna-style='frosted'], [data-luna-style='liquid']) button[class*='_newSession']:not([class*='_collapsed'] *):hover {
+    background-image: linear-gradient(var(--luna-glass-field), var(--luna-glass-field));
+  }
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) button[class*='_themeCube']:not([class*='_selected']) {
+  background-color: transparent;
+  box-shadow: var(--luna-glass-edge-small);
+}
+/* Theme sliders: the native track's unfilled part is a fixed system grey, so glass styles
+   draw their own track. '--luna-range' is the filled share, written by the slider. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) .luna-bg-row input[type='range'] {
+  appearance: none;
+  background: transparent;
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) .luna-bg-row input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--dsw-alias-brand-primary) var(--luna-range, 50%), var(--luna-glass-field) var(--luna-range, 50%));
+  box-shadow: var(--luna-glass-edge-small);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) .luna-bg-row input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--dsw-alias-brand-primary);
+}
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) .luna-bg-row input[type='range']:disabled {
+  opacity: 0.5;
+}
+
+/* Windows draws a native select's option list with the select's own colour, which must be
+   opaque there. */
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [data-shortcut-modal='settings'] select option {
+  background-color: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+}
+
+/* The code plate colour is restated on 'html body[data-ds-dark-theme]' in the main sheet,
+   which outranks the style blocks above, so the glass styles clear it at a higher
+   specificity. */
+html body[data-luna-style]:not([data-luna-style='classic']) {
+  --shiki-background: transparent;
+}
+
+body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [data-luna-memory-panel] {
+  background-image: var(--luna-glass-grain, none), var(--luna-glass-sheen);
+  box-shadow: var(--luna-glass-edge), var(--luna-glass-shadow);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  body[data-luna-style] {
+    --luna-glass-fill: rgba(255, 255, 255, 0.86);
+    --luna-glass-field: rgba(255, 255, 255, 0.9);
+    --luna-sub-plate-strong: rgba(255, 255, 255, 0.94);
+  }
+  body[data-ds-dark-theme][data-luna-style] {
+    --luna-glass-fill: rgba(26, 22, 50, 0.88);
+    --luna-glass-field: rgba(26, 22, 50, 0.9);
+    --luna-sub-plate-strong: rgba(41, 32, 78, 0.94);
+  }
+}
+
+/* Style module of the theme settings page. */
+.luna-theme-module { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; border-top: 1px solid var(--dsw-alias-border-l2); }
+.luna-theme-module h3 { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.5; }
+.luna-style-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.luna-style-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; border: 1.5px solid var(--luna-sub-edge); border-radius: 14px; background: var(--luna-sub-plate); color: var(--dsw-alias-label-primary); cursor: pointer; }
+.luna-style-card input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+.luna-style-card:has(input:checked) { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 1px var(--dsw-alias-brand-primary); }
+.luna-style-card:has(input:focus-visible) { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.luna-style-card:has(input:disabled) { opacity: 0.5; cursor: default; }
+@media (hover: hover) { .luna-style-card:hover { border-color: var(--luna-sub-edge-hover); } }
+.luna-style-name { font-size: 13px; font-weight: 500; line-height: 1.5; }
+.luna-style-text { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+.luna-style-preview { position: relative; display: block; height: 68px; overflow: hidden; border-radius: 10px; isolation: isolate;
+  background: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.22) 0 3px, rgba(255, 255, 255, 0) 3px 10px),
+    radial-gradient(circle at 78% 30%, #fff1b8 0 12%, rgba(255, 241, 184, 0) 30%),
+    linear-gradient(135deg, #f7b4c8, #a585dc 55%, #34266a); }
+.luna-style-preview-orb { position: absolute; left: 10%; top: 20%; width: 40px; height: 40px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff8e1, #ffcf6e 45%, #e0789f 82%); }
+.luna-style-preview-pane { position: absolute; inset: 14px 10px 12px 32%; border-radius: 10px; }
+.luna-style-card[data-style-option='classic'] .luna-style-preview-pane { background: #ffffff; border: 1.5px solid #ef90ab; }
+body[data-ds-dark-theme] .luna-style-card[data-style-option='classic'] .luna-style-preview-pane { background: #29204e; border-color: #b69e42; }
+.luna-style-card[data-style-option='frosted'] .luna-style-preview-pane { background: rgba(255, 255, 255, 0.3); backdrop-filter: blur(7px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.luna-style-card[data-style-option='liquid'] .luna-style-preview-pane { background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 30%); backdrop-filter: saturate(160%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.9), inset 1.5px 0 0 rgba(255, 255, 255, 0.45), inset 0 -1.5px 0 rgba(255, 255, 255, 0.4),
+    inset 3px 4px 8px -4px rgba(255, 255, 255, 0.6), inset -4px -5px 10px -5px rgba(40, 20, 80, 0.4), 0 6px 14px -8px rgba(30, 10, 60, 0.5); }
+body[data-luna-refraction-capable] .luna-style-card[data-style-option='liquid'] .luna-style-preview-pane { backdrop-filter: url(#luna-liquid-generic) saturate(160%); }

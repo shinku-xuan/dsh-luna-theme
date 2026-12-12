@@ -18,6 +18,19 @@ export interface BackgroundPreferences {
   transparency: number
 }
 
+/** Interface material saved in the same namespace as the background preferences. */
+export interface StylePreferences {
+  /** Panel material: solid classic panels, frosted glass, or clear liquid glass. */
+  uiStyle: 'classic' | 'frosted' | 'liquid'
+  /** Frosted-glass blur radius, from 8 to 40 CSS pixels. */
+  frostBlur: number
+  /** Liquid-glass edge refraction strength, from 0 to 100 percent. */
+  liquidRefraction: number
+}
+
+/** Every field of the `dsh-luna-theme` settings namespace. */
+export type ThemePreferences = BackgroundPreferences & StylePreferences
+
 /** One static image and optional looping video, displayed without cropping. */
 export interface BackgroundResource {
   /** Stable id used by persisted preferences and asset route filenames. */

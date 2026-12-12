@@ -1,0 +1,28 @@
+{
+  "defaults": {
+    "uiStyle": "classic",
+    "frostBlur": 22,
+    "liquidRefraction": 60
+  },
+  "styles": [
+    {
+      "id": "classic",
+      "name": { "zh": "经典", "en": "Classic" },
+      "description": { "zh": "原有的紫金与樱花配色，面板保持实色。", "en": "The original violet, gold and sakura palette with solid panels." }
+    },
+    {
+      "id": "frosted",
+      "name": { "zh": "毛玻璃", "en": "Frosted glass" },
+      "description": { "zh": "半透明磨砂面板，模糊并透出背后的画面。", "en": "Translucent matte panels that blur the scene behind them." }
+    },
+    {
+      "id": "liquid",
+      "name": { "zh": "液态玻璃", "en": "Liquid glass" },
+      "description": { "zh": "全透明玻璃，边缘折射背景光线并带有厚度。", "en": "Clear glass whose thick edges refract the light behind it." }
+    }
+  ],
+  "controls": {
+    "frostBlur": { "style": "frosted", "min": 8, "max": 40, "step": 1, "unit": "px" },
+    "liquidRefraction": { "style": "liquid", "min": 0, "max": 100, "step": 1, "unit": "%" }
+  }
+}

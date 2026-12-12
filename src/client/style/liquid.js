@@ -1,0 +1,273 @@
+/** Edge-refraction SVG filters for the liquid-glass style. */
+
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/** Filter shared by surfaces without a fitted map; sized by each element's own box. */
+export const GENERIC_FILTER_ID = 'luna-liquid-generic'
+
+/**
+ * Large surfaces receive a displacement map fitted to their own size and corner radius,
+ * so the refracting bezel keeps one physical width however wide or tall the panel is.
+ * Everything else uses the shared bounding-box map.
+ */
+const FITTED_SURFACES = [
+  // The sidebar meets the window on three sides; only its inner edge is a glass edge.
+  { selector: "[class*='_sidebarCol']", sides: ['right'] },
+  { selector: '[data-composer-card]' },
+]
+
+/** Fitted maps are computed at this fraction of the element size; the map is a smooth gradient. */
+const MAP_RESOLUTION = 0.5
+
+/** Retained fitted filters; resizing through many sizes recycles the least recent ones. */
+const FITTED_LIMIT = 16
+
+/** Peak edge shift in pixels per pixel of bezel, at full strength. */
+const BEND = 1.6
+
+/**
+ * Whether this engine applies SVG filter references in backdrop-filter. Only Chromium does;
+ * Firefox parses the value but paints nothing, and WebKit rejects it.
+ * @returns True when refraction can be rendered.
+ */
+export function supportsRefraction() {
+  if (typeof CSS === 'undefined' || !CSS.supports('backdrop-filter', 'url(#a)')) return false
+  const brands = navigator.userAgentData?.brands
+  if (Array.isArray(brands)) return brands.some(item => /Chromium/.test(item.brand))
+  return /\bChrome\//.test(navigator.userAgent) && !/\bFirefox\//.test(navigator.userAgent)
+}
+
+/**
+ * Encode a displacement map for a rounded rectangle. Inside a bezel along the edge,
+ * red and green push sampling toward the centre, strongest at the rim and fading
+ * smoothly to none, which reads as the curved edge of a thick convex pane; the flat
+ * interior stays neutral (128, 128).
+ * @param width Map width in pixels.
+ * @param height Map height in pixels.
+ * @param radius Corner radius in map pixels.
+ * @param bezel Bezel width in map pixels.
+ * @param sides Edges that refract; omitted means the whole rounded outline. With sides,
+ * corners are square and only distance to the listed straight edges counts.
+ * @returns A PNG data URL. Blue stays neutral so a pass can select it to leave one axis still.
+ */
+export function displacementMap(width, height, radius, bezel, sides) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d')
+  const image = context.createImageData(width, height)
+  const r = Math.min(radius, width / 2, height / 2)
+  const halfWidth = width / 2
+  const halfHeight = height / 2
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const px = x + 0.5 - halfWidth
+      const py = y + 0.5 - halfHeight
+      const index = (y * width + x) * 4
+      image.data[index + 2] = 128
+      image.data[index + 3] = 255
+      if (sides !== undefined) {
+        const edges = { left: [x + 0.5, 1, 0], right: [width - x - 0.5, -1, 0], top: [y + 0.5, 0, 1], bottom: [height - y - 0.5, 0, -1] }
+        let nearest = null
+        for (const side of sides) if (nearest === null || edges[side][0] < nearest[0]) nearest = edges[side]
+        const rim = nearest !== null && nearest[0] < bezel ? 1 - nearest[0] / bezel : 0
+        const strength = rim * rim * (3 - 2 * rim)
+        image.data[index] = Math.round(128 + (nearest?.[1] ?? 0) * strength * 127)
+        image.data[index + 1] = Math.round(128 + (nearest?.[2] ?? 0) * strength * 127)
+        continue
+      }
+      const qx = Math.abs(px) - (halfWidth - r)
+      const qy = Math.abs(py) - (halfHeight - r)
+      const ox = Math.max(qx, 0)
+      const oy = Math.max(qy, 0)
+      // Distance inward from the rounded edge.
+      const depth = r - Math.hypot(ox, oy) - Math.min(Math.max(qx, qy), 0)
+      let dx = 0
+      let dy = 0
+      if (depth > 0 && depth < bezel) {
+        let nx
+        let ny
+        if (qx > 0 && qy > 0) {
+          const length = Math.hypot(ox, oy) || 1
+          nx = ox / length
+          ny = oy / length
+        } else if (qx > qy) { nx = 1; ny = 0 } else { nx = 0; ny = 1 }
+        const rim = 1 - depth / bezel
+        const strength = rim * rim * (3 - 2 * rim)
+        dx = -Math.sign(px || 1) * nx * strength
+        dy = -Math.sign(py || 1) * ny * strength
+      }
+      image.data[index] = Math.round(128 + dx * 127)
+      image.data[index + 1] = Math.round(128 + dy * 127)
+    }
+  }
+  context.putImageData(image, 0, 0)
+  return canvas.toDataURL('image/png')
+}
+
+/**
+ * Filter primitives in bounding-box units, which scale horizontal shifts by the width and
+ * vertical shifts by the height. With `axes`, each axis gets its own pass and its own scale
+ * so both keep the map's full 8-bit range; the other axis reads the neutral blue channel.
+ * All colour channels move together: splitting them smears text into coloured copies.
+ * @param href Displacement map URL covering the whole box.
+ * @param axes Axes to displace; omitted means one pass shared by both axes.
+ * @returns SVG markup for the filter body.
+ */
+function refractionPrimitives(href, axes) {
+  const map = `<feImage href="${href}" x="0" y="0" width="1" height="1" preserveAspectRatio="none" result="map"/>`
+  if (axes === undefined) return `${map}<feDisplacementMap in="SourceGraphic" in2="map" scale="0" xChannelSelector="R" yChannelSelector="G" data-axis="both"/>`
+  return map + axes.map((axis, index) =>
+    `<feDisplacementMap in="${index === 0 ? 'SourceGraphic' : 'pass0'}" in2="map" scale="0" ` +
+    `xChannelSelector="${axis === 'x' ? 'R' : 'B'}" yChannelSelector="${axis === 'y' ? 'G' : 'B'}" data-axis="${axis}" result="pass${index}"/>`).join('')
+}
+
+/**
+ * Own the filter definitions and keep fitted filters attached to the surfaces they serve.
+ * Elements receive only the inline custom property `--luna-liquid-filter`; the stylesheet
+ * decides whether to use it, so a React re-render that drops it just falls back to the
+ * shared filter.
+ * @returns Start, strength update, and stop actions.
+ */
+export function createLiquidRefraction() {
+  const svg = document.createElementNS(SVG_NS, 'svg')
+  svg.setAttribute('data-luna-liquid-defs', '')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.setAttribute('width', '0')
+  svg.setAttribute('height', '0')
+  svg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none'
+  const defs = document.createElementNS(SVG_NS, 'defs')
+  svg.append(defs)
+  /** @type {Map<string, { filter: SVGFilterElement, bezel: number, width: number, height: number, used: number }>} */
+  const fitted = new Map()
+  const attached = new Map()
+  let strength = 0.6
+  let running = false
+  let tick = 0
+  let scheduled = false
+  let genericFilter = null
+
+  // A full-range channel shifts by scale x box size / 2, so scale = 2 x pixels / size.
+  const rescale = (filter, entry) => {
+    for (const node of filter.querySelectorAll('feDisplacementMap')) {
+      const axis = node.dataset.axis
+      const scale = entry === null ? 0.1 * strength : 2 * entry.bezel * BEND * strength / (axis === 'x' ? entry.width : entry.height)
+      node.setAttribute('scale', String(scale))
+    }
+  }
+
+  const ensureGeneric = () => {
+    if (genericFilter !== null) return
+    const size = 256
+    genericFilter = document.createElementNS(SVG_NS, 'filter')
+    genericFilter.id = GENERIC_FILTER_ID
+    for (const [key, value] of Object.entries({ x: '0', y: '0', width: '1', height: '1', primitiveUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB' })) genericFilter.setAttribute(key, value)
+    genericFilter.innerHTML = refractionPrimitives(displacementMap(size, size, 44, 52))
+    rescale(genericFilter, null)
+    defs.append(genericFilter)
+  }
+
+  const fittedFor = (width, height, radius, sides) => {
+    const bezel = Math.round(Math.max(12, Math.min(34, Math.min(width, height) * 0.2)))
+    const key = `${width}x${height}r${radius}b${bezel}${sides ? sides.join('') : ''}`
+    let entry = fitted.get(key)
+    if (entry === undefined) {
+      const mapWidth = Math.max(8, Math.ceil(width * MAP_RESOLUTION))
+      const mapHeight = Math.max(8, Math.ceil(height * MAP_RESOLUTION))
+      const filter = document.createElementNS(SVG_NS, 'filter')
+      filter.id = `luna-liquid-${key}`
+      // userSpaceOnUse would be simpler, but Chromium resolves it against the nearest
+      // composited layer rather than the element, so maps under a `will-change` ancestor
+      // land offset from the surface. Bounding-box units always follow the element.
+      for (const [name, value] of Object.entries({ x: '0', y: '0', width: '1', height: '1', primitiveUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB' })) filter.setAttribute(name, value)
+      const axes = []
+      if (sides === undefined || sides.some(side => side === 'left' || side === 'right')) axes.push('x')
+      if (sides === undefined || sides.some(side => side === 'top' || side === 'bottom')) axes.push('y')
+      filter.innerHTML = refractionPrimitives(displacementMap(mapWidth, mapHeight, radius * MAP_RESOLUTION, bezel * MAP_RESOLUTION, sides), axes)
+      entry = { filter, bezel, width, height, used: 0 }
+      rescale(filter, entry)
+      defs.append(filter)
+      fitted.set(key, entry)
+    }
+    entry.used = tick
+    return entry.filter.id
+  }
+
+  const sync = () => {
+    scheduled = false
+    if (!running) return
+    tick += 1
+    const seen = new Set()
+    for (const surface of FITTED_SURFACES) for (const element of document.querySelectorAll(surface.selector)) {
+      if (seen.has(element)) continue
+      const box = element.getBoundingClientRect()
+      if (box.width < 24 || box.height < 24) continue
+      const width = Math.round(box.width)
+      const height = Math.round(box.height)
+      const radius = Math.round(parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0)
+      const id = fittedFor(width, height, radius, surface.sides)
+      seen.add(element)
+      if (attached.get(element) !== id) {
+        element.style.setProperty('--luna-liquid-filter', `url(#${id})`)
+        attached.set(element, id)
+        resize.observe(element)
+      }
+    }
+    for (const element of [...attached.keys()]) {
+      if (seen.has(element)) continue
+      element.style.removeProperty('--luna-liquid-filter')
+      attached.delete(element)
+      resize.unobserve(element)
+    }
+    const inUse = new Set(attached.values())
+    const stale = [...fitted.entries()].filter(([, entry]) => !inUse.has(entry.filter.id)).sort((a, b) => a[1].used - b[1].used)
+    for (const [key, entry] of stale.slice(0, Math.max(0, fitted.size - FITTED_LIMIT))) { entry.filter.remove(); fitted.delete(key) }
+  }
+  const schedule = () => {
+    if (scheduled || !running) return
+    scheduled = true
+    setTimeout(sync, 120)
+  }
+  const resize = new ResizeObserver(schedule)
+  const mutations = new MutationObserver(schedule)
+
+  return {
+    /** Install the shared definition; style previews use it before liquid glass is saved. */
+    install() {
+      ensureGeneric()
+      if (!svg.isConnected) document.body.append(svg)
+    },
+    /** Begin fitting filters to the large surfaces. */
+    start() {
+      if (running) return
+      running = true
+      this.install()
+      mutations.observe(document.body, { childList: true, subtree: true })
+      window.addEventListener('resize', schedule)
+      sync()
+    },
+    /** @param percent Refraction strength from 0 to 100. */
+    setStrength(percent) {
+      strength = Math.max(0, Math.min(100, Number(percent) || 0)) / 100
+      if (genericFilter !== null) rescale(genericFilter, null)
+      for (const entry of fitted.values()) rescale(entry.filter, entry)
+    },
+    /** Detach every surface and release the fitted filters; the shared one stays installed. */
+    stop() {
+      if (!running) return
+      running = false
+      mutations.disconnect()
+      resize.disconnect()
+      window.removeEventListener('resize', schedule)
+      for (const element of attached.keys()) element.style.removeProperty('--luna-liquid-filter')
+      attached.clear()
+      for (const entry of fitted.values()) entry.filter.remove()
+      fitted.clear()
+    },
+    /** Stop tracking and remove every definition. */
+    uninstall() {
+      this.stop()
+      svg.remove()
+    },
+  }
+}

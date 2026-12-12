@@ -1,8 +1,8 @@
 {
   "name": "dsh-luna-theme",
-  "version": "0.15.0",
+  "version": "0.16.4",
   "private": true,
-  "description": "Luna theme for DSH, with a balance widget, memory badge, Asahi desktop pet and an optional title opening with voice playback.",
+  "description": "Luna theme for DSH, with classic, frosted and liquid glass styles, a balance widget, memory badge, Asahi desktop pet and an optional title opening with voice playback.",
   "license": "MIT",
   "type": "module",
   "main": "src/host/index.js",
@@ -16,12 +16,14 @@
     "./backgrounds": "./resources/backgrounds.json",
     "./background-types": {
       "types": "./src/shared/background-types.d.ts"
-    }
+    },
+    "./styles": "./resources/styles.json"
   },
   "files": [
     "src",
     "lib/client.js",
     "resources/backgrounds.json",
+    "resources/styles.json",
     "scripts/build-client.mjs",
     "assets",
     "persona/asahi-chat.md",

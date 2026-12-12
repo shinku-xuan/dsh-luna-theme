@@ -1,6 +1,8 @@
 /** Theme tokens, stylesheet and component script mounting. */
-import { installBackground } from './background/index.js'
+import { installThemeSettings } from './settings/index.js'
 import backgroundCss from './background/background.css'
+import glassCss from './style/glass.css'
+import { mountThemeReveal, themeRevealCss } from './theme-reveal.js'
 import SETTINGS_DATA_URI from '../../assets/luna-settings.webp'
 
     /** Layer identity, and the `data-plugin` stamp that claims the style tag. */
@@ -351,6 +353,41 @@ import SETTINGS_DATA_URI from '../../assets/luna-settings.webp'
       '--dsw-elevation-stroke-color': {
         light: 'rgba(74, 58, 122, 0.16)',
         dark: 'rgba(155, 127, 212, 0.30)',
+      },
+    }
+
+    /**
+     * Token changes stacked on LUNA_TOKENS by the glass styles; classic adds none.
+     *
+     * Both glass styles clear the viewport-filling surfaces so the scene shows through the
+     * conversation, and clear the sidebar and composer fills because glass.css paints those
+     * two itself. Menu material arrives through its own two tokens; the filter values refer
+     * to variables the style controller and glass.css keep on body.
+     */
+    const STYLE_TOKENS = {
+      classic: {},
+      frosted: {
+        '--dsw-alias-bg-base': { light: 'rgba(247, 245, 252, 0)', dark: 'rgba(26, 26, 46, 0)' },
+        '--dsw-specific-sidebar-fill': { light: 'rgba(242, 190, 210, 0)', dark: 'rgba(15, 15, 35, 0)' },
+        '--dsw-specific-input-major': { light: 'rgba(74, 58, 122, 0)', dark: 'rgba(41, 32, 78, 0)' },
+        '--dsw-menu-surface-fill': { light: 'rgba(255, 233, 240, 0.46)', dark: 'rgba(44, 28, 88, 0.46)' },
+        '--dsw-menu-backdrop-filter': {
+          light: 'blur(var(--luna-frost-blur, 22px)) saturate(175%) brightness(1.04)',
+          dark: 'blur(var(--luna-frost-blur, 22px)) saturate(160%) brightness(0.88)',
+        },
+        '--dsw-alias-markdown-code-block': { light: 'rgba(255, 244, 248, 0.5)', dark: 'rgba(22, 14, 46, 0.46)' },
+        '--dsw-alias-markdown-code-block-banner': { light: 'rgba(244, 240, 252, 0.72)', dark: 'rgba(12, 10, 26, 0.7)' },
+        '--dsw-specific-bubble': { light: 'rgba(255, 228, 237, 0.46)', dark: 'rgba(80, 56, 148, 0.4)' },
+      },
+      liquid: {
+        '--dsw-alias-bg-base': { light: 'rgba(247, 245, 252, 0)', dark: 'rgba(26, 26, 46, 0)' },
+        '--dsw-specific-sidebar-fill': { light: 'rgba(242, 190, 210, 0)', dark: 'rgba(15, 15, 35, 0)' },
+        '--dsw-specific-input-major': { light: 'rgba(74, 58, 122, 0)', dark: 'rgba(41, 32, 78, 0)' },
+        '--dsw-menu-surface-fill': { light: 'rgba(255, 196, 212, 0.06)', dark: 'rgba(150, 116, 240, 0.05)' },
+        '--dsw-menu-backdrop-filter': { light: 'var(--luna-liquid-overlay-filter)', dark: 'var(--luna-liquid-overlay-filter)' },
+        '--dsw-alias-markdown-code-block': { light: 'rgba(255, 255, 255, 0.06)', dark: 'rgba(255, 255, 255, 0.02)' },
+        '--dsw-alias-markdown-code-block-banner': { light: 'rgba(244, 240, 252, 0.62)', dark: 'rgba(12, 10, 26, 0.6)' },
+        '--dsw-specific-bubble': { light: 'rgba(255, 190, 208, 0.1)', dark: 'rgba(150, 116, 240, 0.08)' },
       },
     }
 
@@ -801,6 +838,10 @@ div[role='dialog'][class$='_panel']:has(> [class$='_bar']) :is([class$='_percent
   padding: 2px 0;
   color: var(--dsw-alias-label-tertiary);
 }
+
+${glassCss.trim()}
+
+${themeRevealCss.trim()}
 `
 
     /** Badge caption; the reading follows it after a full-width colon. */
@@ -1079,7 +1120,20 @@ div[role='dialog'][class$='_panel']:has(> [class$='_bar']) :is([class$='_percent
           return () => tag.remove()
         })
 
-        installBackground(ctx)
+        // The token layer follows the saved interface style. Re-overriding with the same
+        // source replaces the whole layer, so only the newest disposer matters.
+        let theme = null
+        let style = 'classic'
+        let releaseTokens = null
+        const pushTokens = () => {
+          if (theme === null) return
+          releaseTokens = theme.overrideTokens(PACKAGE_ID, { ...LUNA_TOKENS, ...STYLE_TOKENS[style] })
+        }
+        ctx.effect(() => () => { releaseTokens?.(); releaseTokens = null })
+        installThemeSettings(ctx, next => {
+          style = next in STYLE_TOKENS ? next : 'classic'
+          pushTokens()
+        })
 
         // Load the widget's page script. Idempotent, because the Host's own
         // index hook may have inserted the same tag first in shells that do
@@ -1132,6 +1186,9 @@ div[role='dialog'][class$='_panel']:has(> [class$='_bar']) :is([class$='_percent
         // a theme bundle declares none.
         ctx.effect(() => mountMemoryBadge())
 
+        // Light/dark switches from the appearance buttons spread from the button.
+        ctx.effect(() => mountThemeReveal())
+
 
         // Bounded wait for the theme service: another client plugin registers
         // it, so it may not exist yet at this fiber's activation. Each attempt
@@ -1141,12 +1198,12 @@ div[role='dialog'][class$='_panel']:has(> [class$='_bar']) :is([class$='_percent
         let attempts = 0
         const bind = () => {
           if (disposed) return
-          const theme = ctx.get('theme')
-          if (theme !== undefined && typeof theme.overrideTokens === 'function') {
-            // Returning the service disposer from the effect body retracts the
-            // layer when the fiber is disposed, so disabling the plugin
-            // restores the previous theme exactly.
-            ctx.effect(() => theme.overrideTokens(PACKAGE_ID, LUNA_TOKENS))
+          const service = ctx.get('theme')
+          if (service !== undefined && typeof service.overrideTokens === 'function') {
+            // The effect registered above retracts the newest layer when the fiber is
+            // disposed, so disabling the plugin restores the previous theme exactly.
+            theme = service
+            pushTokens()
             void fetch(`${PING_ROUTE}?evt=theme&bound=1`).catch(() => {})
             return
           }
