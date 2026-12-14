@@ -5,6 +5,7 @@ import path from 'node:path'
 import vm from 'node:vm'
 import os from 'node:os'
 import { EventEmitter } from 'node:events'
+import { createServer } from 'node:http'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { test } from 'node:test'
 import * as theme from 'dsh-luna-theme'
@@ -38,18 +39,74 @@ test('public plugin exports keep their names and entry protocols', () => {
   for (const target of Object.values(pkg.exports)) assert.ok(fs.existsSync(path.join(root, typeof target === 'string' ? target : target.types)))
 })
 
-test('all ten background pairs are served from package assets with working byte ranges', () => {
+test('all ten background pairs stream complete files and byte ranges over HTTP', async t => {
   const fixture = routesFor(installBackgroundHost)
+  const server = createServer((req, res) => {
+    const route = fixture.routes.find(row => row.path === req.url)
+    if (!route) { res.writeHead(404); res.end(); return }
+    void route.handler(req, res)
+  })
+  t.after(async () => {
+    await new Promise(resolve => { server.close(resolve); server.closeAllConnections() })
+    await fixture.dispose()
+    assert.equal(fixture.routes.length, 0)
+  })
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve))
+  const origin = `http://127.0.0.1:${server.address().port}`
   assert.equal(fixture.routes.length, 20)
   for (const item of catalog.backgrounds) for (const extension of ['png', 'mp4']) {
-    const url = `/dsh-luna/backgrounds/${item.id}.${extension}`
-    const route = fixture.routes.find(route => route.path === url)
-    const expected = fs.readFileSync(path.join(root, 'assets/backgrounds', `${item.id}.${extension}`))
-    const response = request(route, url, 'GET', { range: 'bytes=0-31' })
-    assert.equal(response.status, 206); assert.deepEqual(response.bytes, expected.subarray(0, 32))
-    assert.equal(request(route, url, 'HEAD').bytes, undefined)
+    const url = origin + `/dsh-luna/backgrounds/${item.id}.${extension}`
+    const file = path.join(root, 'assets/backgrounds', `${item.id}.${extension}`)
+    const size = fs.statSync(file).size
+    const head = await fetch(url, { method: 'HEAD' })
+    assert.equal(head.status, 200)
+    assert.equal(head.headers.get('content-length'), String(size))
+    assert.equal(head.body, null)
+    const response = await fetch(url, { headers: { range: 'bytes=0-31' } })
+    assert.equal(response.status, 206)
+    assert.equal(response.headers.get('content-range'), `bytes 0-31/${size}`)
+    const prefix = Buffer.alloc(32)
+    const fd = fs.openSync(file, 'r')
+    try { fs.readSync(fd, prefix) } finally { fs.closeSync(fd) }
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), prefix)
   }
-  fixture.dispose(); assert.equal(fixture.routes.length, 0)
+  const url = origin + '/dsh-luna/backgrounds/luna-1.mp4'
+  const bytes = fs.readFileSync(path.join(root, 'assets/backgrounds/luna-1.mp4'))
+  const invalid = await fetch(url, { headers: { range: `bytes=${bytes.length}-` } })
+  assert.equal(invalid.status, 416)
+  assert.equal(invalid.headers.get('content-range'), `bytes */${bytes.length}`)
+  assert.equal((await fetch(url, { method: 'POST' })).status, 405)
+  const interrupted = await fetch(url)
+  await interrupted.body.cancel()
+  const tail = await fetch(url, { headers: { range: 'bytes=-32' } })
+  assert.deepEqual(Buffer.from(await tail.arrayBuffer()), bytes.subarray(-32))
+  const full = await fetch(url)
+  assert.equal(full.status, 200)
+  assert.deepEqual(Buffer.from(await full.arrayBuffer()), bytes)
+})
+
+test('background files are validated at activation and opened only on demand', async t => {
+  const dir = fs.mkdtempSync(path.join(root, 'tests', 'media-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  for (const folder of ['src/host', 'resources', 'assets/backgrounds']) fs.mkdirSync(path.join(dir, folder), { recursive: true })
+  for (const file of ['src/host/background.js', 'resources/styles.json']) fs.copyFileSync(path.join(root, file), path.join(dir, file))
+  const item = catalog.backgrounds[0]
+  fs.writeFileSync(path.join(dir, 'resources/backgrounds.json'), JSON.stringify({ ...catalog, backgrounds: [item], aliases: {} }))
+  const { installBackgroundHost: install } = await import(pathToFileURL(path.join(dir, 'src/host/background.js')))
+  const video = path.join(dir, item.video)
+  fs.writeFileSync(path.join(dir, item.poster), 'poster')
+  assert.throws(() => routesFor(install), { code: 'ENOENT' })
+  fs.writeFileSync(video, '')
+  assert.throws(() => routesFor(install), /Invalid background file/)
+  fs.writeFileSync(video, 'video')
+  const fixture = routesFor(install)
+  t.after(() => fixture.dispose())
+  fs.unlinkSync(video)
+  const route = fixture.routes.find(row => row.path.endsWith('.mp4'))
+  const response = { writeHead(status) { this.status = status }, end(bytes) { this.bytes = bytes } }
+  await route.handler({ method: 'GET', headers: {} }, response)
+  assert.equal(response.status, 404)
+  assert.equal(response.bytes, undefined)
 })
 
 test('opening routes retain URLs while serving scripts, styles, pictures and audio from their new owners', () => {

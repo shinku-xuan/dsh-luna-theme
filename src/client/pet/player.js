@@ -200,7 +200,7 @@ export function createPetAnimationPlayer({ canvas, manifestUrl, imageUrl, onRead
       context.drawImage(bitmap, slot % manifest.columns * manifest.cellWidth, Math.floor(slot / manifest.columns) * manifest.cellHeight,
         manifest.cellWidth, manifest.cellHeight, 0, 0, canvas.width, canvas.height)
       lastPaint = key + ':' + frame
-      canvas.dataset.pose = key
+      if (canvas.dataset.pose !== key) canvas.dataset.pose = key
       canvas.dataset.frame = String(frame)
     }
     canvas.style.display = 'block'

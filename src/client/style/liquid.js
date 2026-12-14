@@ -8,19 +8,16 @@ export const GENERIC_FILTER_ID = 'luna-liquid-generic'
 /**
  * Large surfaces receive a displacement map fitted to their own size and corner radius,
  * so the refracting bezel keeps one physical width however wide or tall the panel is.
- * Everything else uses the shared bounding-box map.
+ * Menus and the settings preview use the shared bounding-box map.
  */
-const FITTED_SURFACES = [
-  // The sidebar meets the window on three sides; only its inner edge is a glass edge.
-  { selector: "[class*='_sidebarCol']", sides: ['right'] },
-  { selector: '[data-composer-card]' },
-]
+const SIDEBAR = "[class*='_sidebarCol']"
+const FITTED_SURFACES = `${SIDEBAR}, [data-composer-card]`
 
 /** Fitted maps are computed at this fraction of the element size; the map is a smooth gradient. */
 const MAP_RESOLUTION = 0.5
 
 /** Retained fitted filters; resizing through many sizes recycles the least recent ones. */
-const FITTED_LIMIT = 16
+const FITTED_LIMIT = 6
 
 /** Peak edge shift in pixels per pixel of bezel, at full strength. */
 const BEND = 1.6
@@ -144,7 +141,7 @@ export function createLiquidRefraction() {
   let strength = 0.6
   let running = false
   let tick = 0
-  let scheduled = false
+  let timer = null
   let genericFilter = null
 
   // A full-range channel shifts by scale x box size / 2, so scale = 2 x pixels / size.
@@ -167,23 +164,22 @@ export function createLiquidRefraction() {
     defs.append(genericFilter)
   }
 
-  const fittedFor = (width, height, radius, sides) => {
+  const fittedFor = (width, height, radius, sidebar) => {
     const bezel = Math.round(Math.max(12, Math.min(34, Math.min(width, height) * 0.2)))
-    const key = `${width}x${height}r${radius}b${bezel}${sides ? sides.join('') : ''}`
+    // The sidebar bends only its right edge. Every scanline is identical.
+    const key = sidebar ? `side${width}b${bezel}` : `${width}x${height}r${radius}b${bezel}`
     let entry = fitted.get(key)
     if (entry === undefined) {
       const mapWidth = Math.max(8, Math.ceil(width * MAP_RESOLUTION))
-      const mapHeight = Math.max(8, Math.ceil(height * MAP_RESOLUTION))
+      const mapHeight = sidebar ? 1 : Math.max(8, Math.ceil(height * MAP_RESOLUTION))
       const filter = document.createElementNS(SVG_NS, 'filter')
       filter.id = `luna-liquid-${key}`
       // userSpaceOnUse would be simpler, but Chromium resolves it against the nearest
       // composited layer rather than the element, so maps under a `will-change` ancestor
       // land offset from the surface. Bounding-box units always follow the element.
       for (const [name, value] of Object.entries({ x: '0', y: '0', width: '1', height: '1', primitiveUnits: 'objectBoundingBox', 'color-interpolation-filters': 'sRGB' })) filter.setAttribute(name, value)
-      const axes = []
-      if (sides === undefined || sides.some(side => side === 'left' || side === 'right')) axes.push('x')
-      if (sides === undefined || sides.some(side => side === 'top' || side === 'bottom')) axes.push('y')
-      filter.innerHTML = refractionPrimitives(displacementMap(mapWidth, mapHeight, radius * MAP_RESOLUTION, bezel * MAP_RESOLUTION, sides), axes)
+      const map = displacementMap(mapWidth, mapHeight, radius * MAP_RESOLUTION, bezel * MAP_RESOLUTION, sidebar ? ['right'] : undefined)
+      filter.innerHTML = refractionPrimitives(map, sidebar ? ['x'] : ['x', 'y'])
       entry = { filter, bezel, width, height, used: 0 }
       rescale(filter, entry)
       defs.append(filter)
@@ -194,42 +190,58 @@ export function createLiquidRefraction() {
   }
 
   const sync = () => {
-    scheduled = false
+    timer = null
     if (!running) return
     tick += 1
-    const seen = new Set()
-    for (const surface of FITTED_SURFACES) for (const element of document.querySelectorAll(surface.selector)) {
-      if (seen.has(element)) continue
+    const sizes = []
+    for (const element of attached.keys()) {
       const box = element.getBoundingClientRect()
-      if (box.width < 24 || box.height < 24) continue
-      const width = Math.round(box.width)
-      const height = Math.round(box.height)
-      const radius = Math.round(parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0)
-      const id = fittedFor(width, height, radius, surface.sides)
-      seen.add(element)
-      if (attached.get(element) !== id) {
-        element.style.setProperty('--luna-liquid-filter', `url(#${id})`)
-        attached.set(element, id)
-        resize.observe(element)
-      }
+      const sidebar = element.matches(SIDEBAR)
+      const radius = sidebar ? 0 : Math.round(parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0)
+      sizes.push({ element, width: Math.round(box.width), height: Math.round(box.height), radius, sidebar })
     }
-    for (const element of [...attached.keys()]) {
-      if (seen.has(element)) continue
-      element.style.removeProperty('--luna-liquid-filter')
-      attached.delete(element)
-      resize.unobserve(element)
+    for (const { element, width, height, radius, sidebar } of sizes) {
+      if (width < 24 || height < 24) {
+        element.style.removeProperty('--luna-liquid-filter')
+        attached.set(element, null)
+        continue
+      }
+      const id = fittedFor(width, height, radius, sidebar)
+      if (element.style.getPropertyValue('--luna-liquid-filter') !== `url(#${id})`) {
+        element.style.setProperty('--luna-liquid-filter', `url(#${id})`)
+      }
+      attached.set(element, id)
     }
     const inUse = new Set(attached.values())
     const stale = [...fitted.entries()].filter(([, entry]) => !inUse.has(entry.filter.id)).sort((a, b) => a[1].used - b[1].used)
     for (const [key, entry] of stale.slice(0, Math.max(0, fitted.size - FITTED_LIMIT))) { entry.filter.remove(); fitted.delete(key) }
   }
   const schedule = () => {
-    if (scheduled || !running) return
-    scheduled = true
-    setTimeout(sync, 120)
+    if (!running) return
+    clearTimeout(timer)
+    timer = setTimeout(sync, 120)
   }
   const resize = new ResizeObserver(schedule)
-  const mutations = new MutationObserver(schedule)
+  const track = element => {
+    if (attached.has(element) || !element.isConnected) return
+    attached.set(element, null)
+    resize.observe(element, { box: 'border-box' })
+  }
+  // A newly observed box gets its first resize notification on layout. Changes
+  // inside existing chat rows need neither a document scan nor a geometry read.
+  const mutations = new MutationObserver(records => {
+    for (const element of attached.keys()) {
+      if (element.isConnected) continue
+      resize.unobserve(element)
+      element.style.removeProperty('--luna-liquid-filter')
+      attached.delete(element)
+    }
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue
+      if (node.matches(FITTED_SURFACES)) track(node)
+      if (node.childElementCount) for (const child of node.querySelectorAll(FITTED_SURFACES)) track(child)
+    }
+  })
 
   return {
     /** Install the shared definition; style previews use it before liquid glass is saved. */
@@ -243,12 +255,14 @@ export function createLiquidRefraction() {
       running = true
       this.install()
       mutations.observe(document.body, { childList: true, subtree: true })
-      window.addEventListener('resize', schedule)
+      for (const element of document.querySelectorAll(FITTED_SURFACES)) track(element)
       sync()
     },
     /** @param percent Refraction strength from 0 to 100. */
     setStrength(percent) {
-      strength = Math.max(0, Math.min(100, Number(percent) || 0)) / 100
+      const next = Math.max(0, Math.min(100, Number(percent) || 0)) / 100
+      if (next === strength) return
+      strength = next
       if (genericFilter !== null) rescale(genericFilter, null)
       for (const entry of fitted.values()) rescale(entry.filter, entry)
     },
@@ -258,7 +272,8 @@ export function createLiquidRefraction() {
       running = false
       mutations.disconnect()
       resize.disconnect()
-      window.removeEventListener('resize', schedule)
+      clearTimeout(timer)
+      timer = null
       for (const element of attached.keys()) element.style.removeProperty('--luna-liquid-filter')
       attached.clear()
       for (const entry of fitted.values()) entry.filter.remove()

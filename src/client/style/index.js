@@ -49,7 +49,7 @@ export function createStyleController(onStyle) {
     body.setAttribute('data-luna-style', style)
     body.style.setProperty('--luna-frost-blur', `${values.frostBlur}px`)
     body.style.setProperty('--luna-liquid-strength', String(values.liquidRefraction / 100))
-    if (style === 'liquid' && refracts) {
+    if (style === 'liquid' && refracts && values.liquidRefraction > 0) {
       body.setAttribute('data-luna-refraction', '')
       refraction.setStrength(values.liquidRefraction)
       refraction.start()

@@ -877,7 +877,7 @@ ${themeRevealCss.trim()}
      * readings it sits beside, and it is injected rather than registered into a
      * slot, because this bundle is a theme and declares none. The dock row is
      * React-owned, so a MutationObserver re-appends the node whenever the row is
-     * rebuilt, and the same sweep tags the icon-only form of the default
+     * rebuilt, and the same observer tags the icon-only form of the default
      * `ghost` button so the stylesheet can leave it alone.
      *
      * @returns the disposer that detaches the badge, the panel and every timer.
@@ -913,7 +913,8 @@ ${themeRevealCss.trim()}
       let detailTimer = null
 
       const paintBadge = () => {
-        badge.textContent = `${MEMORY_LABEL}：${percent === null ? '—' : `${percent.toFixed(1)}%`}`
+        const label = `${MEMORY_LABEL}：${percent === null ? '—' : `${percent.toFixed(1)}%`}`
+        if (badge.textContent !== label) badge.textContent = label
       }
 
       const line = (name, value) => {
@@ -1050,38 +1051,47 @@ ${themeRevealCss.trim()}
 
       // The dock row is the one holding the composer readings; the context ring
       // is the fallback anchor for a row that renders no readings at all.
+      const statsSelector = '[data-composer-stat], [data-composer-stats]'
+      const ghost = `button[class*='_ghost_']:not([${ICON_ONLY_ATTRIBUTE}])`
+      const candidates = `${ghost}, ${statsSelector}, ${CONTEXT_RING_SELECTOR}`
+      let anchor = null
       const dock = () => {
-        const stats = document.querySelector('[data-composer-stat], [data-composer-stats]')
-        if (stats !== null && stats.parentElement !== null) return stats.parentElement
-        const ring = document.querySelector(CONTEXT_RING_SELECTOR)
-        return ring?.parentElement?.parentElement ?? null
+        const stats = document.querySelector(statsSelector)
+        anchor = stats ?? document.querySelector(CONTEXT_RING_SELECTOR)
+        const target = stats?.parentElement ?? anchor?.parentElement?.parentElement
+        if (target && target.lastElementChild !== badge) target.append(badge)
       }
 
-      let scheduled = false
-      const sync = () => {
-        scheduled = false
-        for (const control of document.querySelectorAll(`button[class*='_ghost_']:not([${ICON_ONLY_ATTRIBUTE}])`)) {
-          if (control.textContent.trim() === '') control.setAttribute(ICON_ONLY_ATTRIBUTE, '')
+      const tagIcon = control => {
+        if (control.matches(ghost) && control.textContent.trim() === '') control.setAttribute(ICON_ONLY_ATTRIBUTE, '')
+      }
+      const observer = new MutationObserver(records => {
+        let needsDock = anchor !== null && (!anchor.isConnected || !badge.isConnected)
+        const inspect = element => {
+          tagIcon(element)
+          if (element.matches(statsSelector) || element.matches(CONTEXT_RING_SELECTOR)) needsDock = true
         }
-        const target = dock()
-        if (target !== null && badge.parentElement !== target) target.append(badge)
-      }
-      const schedule = () => {
-        if (scheduled) return
-        scheduled = true
-        setTimeout(sync, 150)
-      }
-
-      const observer = new MutationObserver(schedule)
-      observer.observe(document.body, { childList: true, subtree: true })
+        for (const record of records) {
+          if (record.target instanceof HTMLButtonElement) inspect(record.target)
+          for (const node of record.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE || !node.isConnected) continue
+            if (node.matches(candidates)) inspect(node)
+            if (node.childElementCount) for (const child of node.querySelectorAll(candidates)) inspect(child)
+          }
+        }
+        if (needsDock) dock()
+      })
 
       paintBadge()
-      sync()
+      for (const control of document.querySelectorAll(ghost)) tagIcon(control)
+      dock()
+      observer.observe(document.body, { childList: true, subtree: true })
       void poll()
       pollTimer = setInterval(() => { void poll() }, MEMORY_POLL_MS)
 
       return () => {
         observer.disconnect()
+        retired = true
         if (pollTimer !== null) clearInterval(pollTimer)
         if (detailTimer !== null) clearInterval(detailTimer)
         document.removeEventListener('pointerdown', onPointerDown, true)

@@ -173,7 +173,7 @@ var css = [
   // The root box is wider than the character so the sway has room; it must not
   // swallow clicks, so pointer events are opted back in on the artwork and the
   // menu only. Everything between them stays click-through.
-  '.dshlp-root{position:fixed;z-index:9998;--dshlp-scale:1;height:calc(var(--dshlp-h) * var(--dshlp-scale));width:calc(var(--dshlp-h) * var(--dshlp-scale) * 1.34);transform-origin:50% 100%;touch-action:none;user-select:none;-webkit-user-select:none;font-family:inherit;will-change:left,top;pointer-events:none}',
+  '.dshlp-root{position:fixed;left:0;top:0;z-index:9998;--dshlp-scale:1;height:calc(var(--dshlp-h) * var(--dshlp-scale));width:calc(var(--dshlp-h) * var(--dshlp-scale) * 1.34);transform-origin:50% 100%;touch-action:none;user-select:none;-webkit-user-select:none;font-family:inherit;will-change:transform;pointer-events:none}',
   '.dshlp-flip{position:absolute;inset:0;transition:transform .18s ease;pointer-events:none}',
   '.dshlp-wob{position:absolute;inset:0;transform-origin:50% 100%;pointer-events:none}',
   '.dshlp-img{position:absolute;bottom:0;left:50%;height:100%;width:auto;transform:translateX(-50%);pointer-events:auto;cursor:grab;touch-action:none;-webkit-user-drag:none;user-select:none;filter:drop-shadow(0 3px 5px rgba(40,32,64,.22))}',
@@ -569,8 +569,7 @@ function frame(now) {
 }
 
 function render(now) {
-  root.style.left = state.x.toFixed(2) + 'px'
-  root.style.top = state.y.toFixed(2) + 'px'
+  root.style.transform = 'translate(' + state.x.toFixed(2) + 'px,' + state.y.toFixed(2) + 'px)'
   // The input and the bubble hang off the pet, so they are re-placed wherever
   // the pet moves — a drag, a walk home, or a window resize all land here.
   if (sayOpen || bubbleTimer) placeFloaters()
@@ -580,6 +579,9 @@ function render(now) {
     lastScale = state.scale
     root.style.setProperty('--dshlp-scale', String(state.scale))
   }
+  // The rendered frames already include facing and breathing.
+  applyArt()
+  if (root.dataset.artRenderer === 'live2d-frames') return
   flip.style.transform = state.facing < 0 ? 'scaleX(-1)' : 'scaleX(1)'
 
   var breath = Math.sin(t * (state.sleeping ? 1.1 : 2.1)) * (state.sleeping ? 1.1 : 0.7)
@@ -620,7 +622,6 @@ function render(now) {
     'translateY(' + (hop + breath).toFixed(2) + 'px) ' +
     'rotate(' + lean.toFixed(2) + 'deg) ' +
     'scaleY(' + (1 + breath * 0.006).toFixed(4) + ')'
-  applyArt()
 }
 
 // ---------------------------------------------------------------------------
@@ -714,15 +715,17 @@ function applyArt() {
   var at = performance.now()
   var trigger = state.pose && state.pose.id === want && at < state.pose.until ? state.pose.at : null
   if (liveAnimation.render({ pose: want, now: at, walkPhase: walkPhase, facing: state.facing, trigger: trigger })) {
-    root.style.display = ''
-    root.dataset.artRenderer = 'live2d-frames'
-    motion.style.display = 'none'
-    img.style.opacity = '0'
-    flip.style.transform = 'scaleX(1)'
+    if (root.dataset.artRenderer !== 'live2d-frames') {
+      root.style.display = ''
+      root.dataset.artRenderer = 'live2d-frames'
+      motion.style.display = 'none'
+      img.style.opacity = '0'
+      flip.style.transform = 'scaleX(1)'
+    }
     wob.style.transform = 'rotate(' + (state.mode === 'fall' ? state.vx * 0.006 : 0).toFixed(2) + 'deg)'
     return
   }
-  root.dataset.artRenderer = 'legacy'
+  if (root.dataset.artRenderer !== 'legacy') root.dataset.artRenderer = 'legacy'
   liveCanvas.style.display = 'none'
   // A pose this install does not carry falls back to the default one, and a
   // missing default means there is no artwork at all: the pet then leaves the

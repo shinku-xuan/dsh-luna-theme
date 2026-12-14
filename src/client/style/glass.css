@@ -1,7 +1,19 @@
-/* Frosted and liquid glass. Classic carries no data-luna-style rules, so it stays exactly as before.
+/* Frosted and liquid glass. Classic keeps its original materials.
    Material variables live on body per scheme; surfaces below only combine them. Everything that
    reads a per-element value (the fitted refraction filter) is written on the element itself,
    because a custom property declared on body resolves its var() references at body. */
+
+/* Limit transcript reflow during a docked opening. Keep the host's slide,
+   transition duration and reduced-motion behavior. */
+body[data-luna-style] [data-animating]:has(> [data-rightbar-col] [data-sidebar-right-panel='push'][data-sidebar-right-opening]) {
+  transition-timing-function: steps(2, end);
+}
+
+/* The measured end inset can still refer to the wider viewport for one
+   layout. Only reserve space that fits beside the current chat column. */
+body[data-luna-style] [data-conversation-content]:has([data-session-panel-reserve]) [data-conversation-scroll] {
+  padding-inline-end: min(var(--dsh-chat-end-inset, 0px), max(0px, 100% - var(--dsh-chat-content-width)));
+}
 
 body[data-luna-style='frosted'] {
   --luna-glass-fill: rgba(255, 229, 237, 0.34);
@@ -114,10 +126,6 @@ body[data-ds-dark-theme][data-luna-style='liquid'] {
 }
 body[data-luna-style='liquid'][data-luna-refraction] {
   --luna-liquid-overlay-filter: url(#luna-liquid-generic) var(--luna-liquid-overlay-tail);
-  --luna-glass-filter-control: url(#luna-liquid-generic) blur(3px) saturate(160%) brightness(1.04);
-}
-body[data-ds-dark-theme][data-luna-style='liquid'][data-luna-refraction] {
-  --luna-glass-filter-control: url(#luna-liquid-generic) blur(3px) saturate(150%) brightness(0.95);
 }
 
 /* Large chrome: the sidebar column and the composer card. Their own fill tokens are made
@@ -170,15 +178,10 @@ body:is([data-luna-style='frosted'], [data-luna-style='liquid']) [data-shortcut-
   box-shadow: var(--luna-glass-edge), var(--luna-glass-shadow);
 }
 
-/* Refraction, written per element so each surface can use the filter fitted to its size. */
+/* Reserve SVG displacement for the main panels and overlays. Repeated controls
+   and transcript items keep their CSS tint, blur and highlights. */
 body[data-luna-style='liquid'][data-luna-refraction] :is([class*='_sidebarCol'], [data-composer-card])::before {
   backdrop-filter: var(--luna-liquid-filter, url(#luna-liquid-generic)) var(--luna-liquid-tail);
-}
-body[data-luna-style='liquid'][data-luna-refraction] [data-message-bubble] {
-  backdrop-filter: url(#luna-liquid-generic) saturate(150%);
-}
-body[data-luna-style='liquid'][data-luna-refraction] [data-code-wrap] {
-  backdrop-filter: url(#luna-liquid-generic) var(--luna-liquid-code-tail);
 }
 
 /* Menus and popovers: fill and filter arrive through the menu tokens; the rim is drawn on
